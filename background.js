@@ -1,4 +1,4 @@
-// background.js v1.0.7.5
+// background.js v1.0.9.0
 async function setBadge(text, color) {
   try { 
     await chrome.action.setBadgeText({ text });
@@ -15,7 +15,6 @@ chrome.action.onClicked.addListener(async (tab) => {
 
     await setBadge("RUN", "#0b82f0");
 
-    // Force inject content.js to ensure it is loaded
     await chrome.scripting.executeScript({ 
       target: { tabId: tab.id }, 
       files: ["content.js"] 
@@ -23,7 +22,7 @@ chrome.action.onClicked.addListener(async (tab) => {
 
     const response = await new Promise((resolve, reject) => {
       let done = false; 
-      const timer = setTimeout(() => !done && reject(new Error("timeout")), 6000);
+      const timer = setTimeout(() => !done && reject(new Error("timeout")), 25000);
       
       chrome.tabs.sendMessage(tab.id, { type: "EXTRACT_CHATGPT_CHAT" }, (resp) => {
         done = true; 
@@ -37,9 +36,10 @@ chrome.action.onClicked.addListener(async (tab) => {
     if (!response || !response.ok) throw new Error(response && response.error || "Unknown error");
     
     const { filename, jsonString } = response;
+    // Note: URL.createObjectURL is not available in MV3 service workers.
+    // data: URI is the correct approach here; practical limit ~2MB JSON before encoding.
     const url = "data:application/json;charset=utf-8," + encodeURIComponent(jsonString);
 
-    // RESTORED: One-click behavior
     await chrome.downloads.download({ 
       url, 
       filename: filename || "chatgpt_chat.json", 
